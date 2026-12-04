@@ -1,4 +1,5 @@
 import './style.css';
+import { installInfrastructure } from './infrastructure.js';
 import { newSession, ACCOUNT_PATH } from './chain.js';
 import { buildTx, keyInfo, PLACEHOLDER_SATS, CLOSE_SATS } from './tx.js';
 import { serviceId, createRegistry, devicesFor, signReading, validateReading, unregisteredDevice } from './devices.js';
@@ -578,3 +579,4 @@ function renderSession() {
 }
 
 renderWelcome();
+installInfrastructure();
