@@ -3,6 +3,22 @@ import { PrivateKey } from '@bsv/sdk';
 
 const app = document.getElementById('app');
 const events = [];
+function showEvents() {
+  app.innerHTML = `<main class="home"><section class="welcome" style="text-align:left"><h1>Registered events</h1><p class="subtitle">${events.length} local events · Not broadcast</p><div id="event-list"></div><button id="back-home" type="button">Back to home</button></section></main>`;
+  const list = document.getElementById('event-list');
+  for (const event of [...events].reverse()) {
+    const item = document.createElement('article');
+    item.style.cssText = 'background:white;border:1px solid #d6e1de;border-radius:14px;padding:16px;margin-bottom:12px;overflow-wrap:anywhere';
+    const title = document.createElement('h3');
+    title.textContent = event.type === 'session.start' ? 'Welcome to zHealth' : event.type === 'help.request' ? 'Get Help' : 'Back to home';
+    item.append(title);
+    for (const [label,value] of [['Event ID',event.id],['Public key',event.publicKey],['Created',event.createdAt],['Status','Registered locally']]) {
+      const p = document.createElement('p'); p.style.fontSize = '13px'; p.textContent = label + ': ' + value; item.append(p);
+    }
+    list.append(item);
+  }
+  document.getElementById('back-home').addEventListener('click', () => { record('navigation.home'); showHome(); });
+}
 function record(type) {
   const key = PrivateKey.fromRandom();
   const event = Object.freeze({
@@ -14,6 +30,7 @@ function record(type) {
   return event;
 }
 
+function showHome() {
 app.innerHTML = `
   <main class="home">
     <section class="welcome" aria-labelledby="welcome-title">
@@ -29,7 +46,6 @@ app.innerHTML = `
       <p id="status" role="status" aria-live="polite"></p>
     </section>
   </main>`;
-record('session.start');
 const form = document.getElementById('help-form');
 const request = document.getElementById('request');
 const status = document.getElementById('status');
@@ -39,8 +55,12 @@ form.addEventListener('submit', (e) => {
   try {
     record('help.request');
     request.value = '';
-    status.textContent = 'Request event created locally. Network submission is not connected yet.';
+    showEvents();
   } catch {
     status.textContent = 'Unable to create the event. Please try again.';
   }
 });
+
+}
+record('session.start');
+showHome();
