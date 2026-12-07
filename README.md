@@ -178,6 +178,140 @@ At settlement, display service charges, actual mining fees and infrastructure fe
 
 Run two independent nodes on BSV testnet with synthetic events only. Fund a test wallet, broadcast a real event through Node A, discover and retrieve it through Node B, independently verify its inclusion and reconstruct the same public index. Test duplicate delivery, missing dependencies, restart recovery, invalid proofs and reorganizations. Then verify settlement and add reward rounds. No claim of live deployment or completed decentralization is made here.
 
+## zHealth Infrastructure Reward Protocol (proposed)
+
+Data availability becomes an economically rewarded service. Every application action is a brand-new independent event with a fresh key pair, funded BSV transaction and associated cost. Infrastructure hosts validate, store and distribute public protocol records; authorized clinical exchange remains subject to the privacy requirements above.
+
+```mermaid
+flowchart TD
+  A[Application action] --> E[Independent signed event]
+  E --> F[Collected infrastructure fee UTXOs]
+  F --> R[Block-based reward round]
+  B[BSV block headers] --> R
+  K[Eligible node public keys] --> R
+  R --> W[Deterministic winner]
+  W --> P[Reward settlement transaction]
+```
+
+### Event economics
+
+Proposed initial infrastructure charge: 1 sat per event, including Welcome, Patient, Get Help, Provider, Request service, Complete service, Continue and Settlement. This is a configurable testnet assumption, not a live fee quote.
+
+- Bitcoin mining fees pay miners and cannot be redistributed by zHealth.
+- zHealth infrastructure fees fund the reward pool.
+- Healthcare service fees pay providers or devices separately.
+
+An event creates a fee obligation; only actually collected, confirmed spendable funds enter the reward pool. Prepaid funding or a subsidy must cover unpaid sessions. If settlement occurs later, credit the fee to the round in which payment is confirmed, not retroactively to the event round. Deduplicate fee outpoints and prevent double allocation.
+
+### Bitcoin block clock
+
+BSV blocks arrive approximately every ten minutes on average, not at fixed wall-clock intervals. Use block heights and the valid best-work chain rather than a local timer.
+
+| Block | Action |
+|---|---|
+| N | Open collection round |
+| N+1 | Close round; freeze eligible registrations and confirmed fee outputs |
+| N+2 | Use the next block hash as the selection seed |
+| Subsequent confirmations | Authorize and broadcast reward payment |
+
+Rounds pipeline continuously, closing one round per block after initialization. The proposed collection set comprises qualifying fee outputs confirmed in block N+1; registrations must be confirmed by the cutoff at N+1. Define eligibility and pool membership deterministically from canonical chain records, not a host's arrival order. Wait for a configured confirmation depth before payout; roll back provisional rounds on reorganizations. A paid reward cannot necessarily be recovered after a deep reorganization.
+
+### Public node participation
+
+Each node has a persistent identity key and a fresh round participation key. A registration contains protocol version, round number, identity public key, round public key, network endpoint and proof of key ownership. The identity key authorizes the round key; the round key can receive the reward. Private keys never enter public records.
+
+Freeze the participant set before the seed block is known. Deduplicate registrations and permit one entry per qualifying identity per round. A public key alone does not prove an independent host.
+
+### Deterministic winner selection
+
+For each eligible compressed secp256k1 public key P, calculate:
+
+```text
+score = SHA256(seed_block_hash_bytes || compressed_public_key_bytes)
+winner = eligible public key with the lowest unsigned 256-bit score
+```
+
+Proposed canonical encoding: decode the conventional displayed 64-character block hash directly into 32 bytes (no reversal), append the 33-byte compressed public key, interpret the SHA256 digest as an unsigned big-endian integer. Break score ties by lexicographic public key order. Validate keys, reject duplicate entries, and bind registrations to the network, protocol and round. All nodes using the same inputs calculate the same winner. No eligible participants means carry the pool forward under a deterministic rule.
+
+For equally eligible keys and an approximately unbiased seed, each of k keys has probability 1/k of winning. Example: among five keys with illustrative score prefixes 8f21c4, 2a74d1, c921e8, 6b12a7 and e412b9, the second key wins. These are illustrative, not computed hashes.
+
+### Reward economics
+
+For E events, infrastructure fee f sats, collection fraction c, and k eligible nodes:
+
+```text
+collected_pool = E * f * c
+distributable_reward = collected_pool - payout_costs
+expected_reward_per_node = distributable_reward / k
+expected_daily_wins_per_node = 144 / k
+```
+
+Use integer satoshi accounting for actual collections; the formulas are estimates. At 10,000 events per block, 1 sat per event, full collection and 10 eligible nodes, the gross pool is 10,000 sats (0.0001 BSV), gross daily rewards average 0.0144 BSV, and each key has approximately 10% probability per round. Actual block counts, fees and rewards vary. One winner receives 100% of the distributable pool; no equal split among losers.
+
+### Reward settlement
+
+Collected fees must correspond to actual spendable UTXOs. A reward transaction spends the round's allocated fee outputs and pays the winning round key's receiving address, less agreed payout costs. Record the round, pool inputs, seed block, winner and payment txid. Independently verify amount, destination and confirmation; do not mark paid merely because a QR was displayed or broadcast accepted. Carry forward uneconomically small pools under a published rule.
+
+| Custody model | Role |
+|---|---|
+| Single testnet settlement wallet | Initial prototype; centralized custody |
+| Multisignature wallet | Independent signers verify and authorize the same payout |
+| Enforceable Bitcoin contract | Research target; must validate eligibility, seed and spending conditions |
+
+Deterministic selection does not itself enforce payment. At user settlement, show mining, infrastructure and service charges separately and generate a QR for the approved amount. Future multi-output settlement distributes provider, device and infrastructure payments.
+
+### Fair participation and limitations
+
+Without Sybil controls, an operator registering 100 keys against three single-key nodes has about 100/103 (97.09%) of the chances. With four genuinely independent eligible entries, each has approximately 25%. Require proof of key ownership, synchronized records, unpredictable data availability challenges and useful service responses; investigate a registration bond or scarce-resource requirement. These measures do not by themselves prove one independent operator per entry. Miner withholding can bias block-hash randomness; confirmation depth does not eliminate this risk. Define challenge verification, eligibility, censorship resistance, custody and payout enforcement before production.
+
+### Public reward protocol records
+
+| Record | Purpose |
+|---|---|
+| ZH_GENESIS | Canonical infrastructure protocol reference, anchored to existing ROOT |
+| ZH_NODE_REGISTER | Persistent node identity |
+| ZH_NODE_PARTICIPATE | Round public key registration |
+| ZH_NODE_PROOF | Infrastructure service evidence |
+| ZH_EVENT | Independent application action |
+| ZH_FEE | Verified collected fee outpoint |
+| ZH_ROUND_CLOSE | Commitment to canonical participant and fee sets |
+| ZH_WINNER | Deterministically computed winner |
+| ZH_REWARD | Verified payout transaction |
+
+Round-close and winner announcements are independently checked derived records, not authoritative claims by a coordinator. Define versioned schemas and admission rules; these names are proposed, not currently implemented.
+
+### Local reward indexes
+
+```text
+data/
+  genesis.dat
+  peers.dat
+  nodes.dat
+  headers.dat
+  events.dat
+  participation.dat
+  fees.dat
+  rounds.dat
+  winners.dat
+  rewards.dat
+```
+
+These are logical local indexes, which can be backed by the existing SQL store. Peers exchange records and proofs rather than database files.
+
+### Implementation roadmap
+
+1. Establish the first infrastructure node.
+2. Broadcast funded independent action transactions.
+3. Collect infrastructure fees as spendable outputs.
+4. Subscribe to BSV block notifications and validate headers.
+5. Implement public node registration and round eligibility.
+6. Implement deterministic winner selection with shared test vectors.
+7. Construct and verify reward settlement transactions.
+8. Demonstrate independent synchronization and identical results across multiple nodes.
+9. Introduce Sybil resistance and decentralized payout authorization.
+
+Bitcoin miners are compensated for securing and processing the ledger; zHealth hosts are compensated for making healthcare protocol data available. This addresses fragmented healthcare systems and the lack of incentives to interoperate. The proposed model is one block-based collection round, one eligible key per qualifying node, one winner and the full net pool paid to that winner. Test on BSV testnet with synthetic events only. Live funding, eligibility, randomness bias, privacy, payment enforcement and production deployment remain unresolved.
+
 ## Node quick start
 
 Requires Go 1.23+.
