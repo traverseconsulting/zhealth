@@ -141,7 +141,7 @@ The current topic manager does not automatically admit arbitrary OP_RETURN click
 4. Request historical zHealth records and available BEEF proofs.
 5. Validate each record against the topic rules, including dependencies and revocations.
 6. Reconstruct the local database; compare inventories and request missing records from multiple peers.
-7. Register a fresh reward key for the next eligible round.
+7. Claim an eligible validation opportunity and commit a fresh reward key (see UPoV below).
 8. Serve lookups, validate and propagate new records.
 
 The existing overlay exposes tm_zhealth and ls_zhealth, with a paginated since/limit feed. See [overlay documentation](overlay/README.md). A single registrar currently controls device admission; dependency ordering and decentralized registrar governance remain open.
@@ -150,7 +150,7 @@ The existing overlay exposes tm_zhealth and ls_zhealth, with a paginated since/l
 
 Separate Bitcoin mining fees from application infrastructure fees and healthcare service payments. A funded infrastructure wallet advances mining costs. Only actual collected fees can fund rewards; abandoned sessions require a subsidy or prepaid policy.
 
-For each reward round (approximately ten minutes, defined by agreed block heights rather than local clocks), hosts register fresh public keys before a deterministic cutoff height. Freeze eligible registrations before the next seed block is known. Each host independently computes:
+For each reward round (approximately ten minutes, defined by agreed block heights rather than local clocks), hosts commit fresh public keys through successful validation claims before a deterministic cutoff height. Freeze eligible claims before the next seed block is known. Each host independently computes:
 
 ```text
 score = SHA256(seed_block_hash_bytes || compressed_public_key_bytes)
@@ -218,9 +218,7 @@ Rounds pipeline continuously, closing one round per block after initialization. 
 
 ### Public node participation
 
-Each node has a persistent identity key and a fresh round participation key. A registration contains protocol version, round number, identity public key, round public key, network endpoint and proof of key ownership. The identity key authorizes the round key; the round key can receive the reward. Private keys never enter public records.
-
-Freeze the participant set before the seed block is known. Deduplicate registrations and permit one entry per qualifying identity per round. A public key alone does not prove an independent host.
+The revised UPoV architecture below replaces mandatory node registration with one unique participation key per successful canonical validation claim. A node may earn multiple entries by claiming distinct events. Freeze eligible claims before the seed block is known. Private keys never enter public records.
 
 ### Deterministic winner selection
 
@@ -242,11 +240,11 @@ For E events, infrastructure fee f sats, collection fraction c, and k eligible n
 ```text
 collected_pool = E * f * c
 distributable_reward = collected_pool - payout_costs
-expected_reward_per_node = distributable_reward / k
-expected_daily_wins_per_node = 144 / k
+expected_reward_per_key = distributable_reward / k
+expected_daily_wins_per_key = 144 / k
 ```
 
-Use integer satoshi accounting for actual collections; the formulas are estimates. At 10,000 events per block, 1 sat per event, full collection and 10 eligible nodes, the gross pool is 10,000 sats (0.0001 BSV), gross daily rewards average 0.0144 BSV, and each key has approximately 10% probability per round. Actual block counts, fees and rewards vary. One winner receives 100% of the distributable pool; no equal split among losers.
+Use integer satoshi accounting for actual collections; the formulas are estimates. At 10,000 events per block, 1 sat per event, full collection and 10 eligible keys, the gross pool is 10,000 sats (0.0001 BSV), gross daily rewards average 0.0144 BSV, and each key has approximately 10% probability per round. Actual block counts, fees and rewards vary. One winner receives 100% of the distributable pool; no equal split among losers.
 
 ### Reward settlement
 
@@ -262,7 +260,7 @@ Deterministic selection does not itself enforce payment. At user settlement, sho
 
 ### Fair participation and limitations
 
-Without Sybil controls, an operator registering 100 keys against three single-key nodes has about 100/103 (97.09%) of the chances. With four genuinely independent eligible entries, each has approximately 25%. Require proof of key ownership, synchronized records, unpredictable data availability challenges and useful service responses; investigate a registration bond or scarce-resource requirement. These measures do not by themselves prove one independent operator per entry. Miner withholding can bias block-hash randomness; confirmation depth does not eliminate this risk. Define challenge verification, eligibility, censorship resistance, custody and payout enforcement before production.
+The following describes the earlier identity-based model's weakness; UPoV below replaces it with event-bound claims. Without Sybil controls, an operator registering 100 keys against three single-key nodes has about 100/103 (97.09%) of the chances. With four genuinely independent eligible entries, each has approximately 25%. Require proof of key ownership, synchronized records, unpredictable data availability challenges and useful service responses; investigate a registration bond or scarce-resource requirement. These measures do not by themselves prove one independent operator per entry. Miner withholding can bias block-hash randomness; confirmation depth does not eliminate this risk. Define challenge verification, eligibility, censorship resistance, custody and payout enforcement before production.
 
 ### Public reward protocol records
 
@@ -304,13 +302,99 @@ These are logical local indexes, which can be backed by the existing SQL store. 
 2. Broadcast funded independent action transactions.
 3. Collect infrastructure fees as spendable outputs.
 4. Subscribe to BSV block notifications and validate headers.
-5. Implement public node registration and round eligibility.
+5. Implement consumable validation outputs, claim verification and round eligibility.
 6. Implement deterministic winner selection with shared test vectors.
 7. Construct and verify reward settlement transactions.
 8. Demonstrate independent synchronization and identical results across multiple nodes.
 9. Introduce Sybil resistance and decentralized payout authorization.
 
-Bitcoin miners are compensated for securing and processing the ledger; zHealth hosts are compensated for making healthcare protocol data available. This addresses fragmented healthcare systems and the lack of incentives to interoperate. The proposed model is one block-based collection round, one eligible key per qualifying node, one winner and the full net pool paid to that winner. Test on BSV testnet with synthetic events only. Live funding, eligibility, randomness bias, privacy, payment enforcement and production deployment remain unresolved.
+Bitcoin miners are compensated for securing and processing the ledger; zHealth hosts are compensated for making healthcare protocol data available. This addresses fragmented healthcare systems and the lack of incentives to interoperate. The proposed model is one block-based collection round, one eligible key per successful validation claim, one winner and the full net pool paid to that winner. Test on BSV testnet with synthetic events only. Live funding, eligibility, randomness bias, privacy, payment enforcement and production deployment remain unresolved.
+
+## UTXO-Based Proof of Validation (UPoV) — proposed
+
+This is the revised reward eligibility architecture and supersedes the earlier one-entry-per-node-per-round proposal. Validation of a zHealth event is the useful work; no separate data retrieval challenge or mandatory node identity registration is required for reward participation. UPoV is an application-level mechanism, not Bitcoin consensus Proof of Work.
+
+**One application action = one event = one consumable validation opportunity = at most one successful claim = one unique participation public key.**
+
+### Event and claim transactions
+
+Every application action creates a fresh event key pair, a funded BSV transaction, a non-sensitive event record and an associated cost. The event transaction creates exactly one designated spendable validation output and an infrastructure fee output. A validator independently checks the event and submits a signed claim spending the designated output and committing to a fresh compressed secp256k1 participation public key. The validator retains the corresponding private key securely until settlement.
+
+```mermaid
+flowchart TD
+  A[Application action] --> E[Funded event transaction]
+  E --> U[Unspent validation opportunity]
+  E --> F[Infrastructure fee pool]
+  U --> V[Competing validators]
+  V --> C[One canonical successful claim]
+  C --> K[One fresh participation public key]
+  K --> R[Freeze round entries]
+  F --> R
+  B[Subsequent BSV block hash] --> W[Deterministic winner]
+  R --> W
+  W --> P[Pay full distributable pool to winning key]
+```
+
+| Transaction | Inputs | Outputs |
+|---|---|---|
+| Event creation | Funded UTXO | Event OP_RETURN, designated validation UTXO, infrastructure fee output |
+| Validation claim | Designated validation UTXO and additional funding if needed | Signed validation receipt and unique participation key commitment |
+| Reward settlement | Allocated collected fee UTXOs | Payment to winning participation key, less payout costs |
+
+The validation receipt binds protocol version, network, event txid and output index, participation public key, validation result and signature. The confirmed claim height determines its reward round. Require proof of possession, canonical encoding and a unique participation key; reject repeated keys and multiple entries from one event, including claims with multiple outputs. Retries must not create additional eligible events for the same action.
+
+### Validation and lifecycle
+
+Validate transaction structure, signatures, schema, event rules, device authorization where applicable, contract transitions, fee outputs, duplicate status and blockchain inclusion. These checks establish protocol validity, not clinical truth.
+
+```mermaid
+stateDiagram-v2
+  [*] --> Unvalidated
+  Unvalidated --> Pending: Claim broadcast
+  Pending --> Unvalidated: Claim rejected or dropped
+  Pending --> Validated: Valid canonical spend
+  Validated --> Participating: Eligible key indexed
+  Participating --> Settled: Round resolved
+```
+
+A pending claim is not final. Competing claims spend the same outpoint; only one can survive on the canonical BSV chain. Reorganizations require rollback and replay. Other nodes remain free to verify the event and claim, but cannot earn another entry from that event. Settled means the round is resolved, not that every entry is paid.
+
+Bitcoin Script spending conditions must prevent unauthorized consumption and bind the claim to its participation key. A freely spendable output would permit theft or invalid consumption. A signature alone does not prove independent validation work; arbitrary application validation may require additional proof or authorization mechanisms. An invalid spend accepted by Bitcoin could permanently consume an opportunity unless the locking conditions prevent it. This is an unresolved design requirement, not an implemented guarantee.
+
+### Permissionless participation and synchronization
+
+Anyone may start a node, discover peers through SHIP/SLAP or bootstrap endpoints, synchronize through GASP, find unclaimed validation outputs, validate events and broadcast claims. No central node registry or discretionary approval is required for reward participation. Optional peer identity keys are distinct from reward keys. Existing device authorization rules remain separate.
+
+Each node reconstructs its own unclaimed-output and participation indexes from canonical event and claim transactions. Announce transaction IDs, request missing records and verify proofs independently. SPV inclusion proofs do not establish completeness; scan complete relevant blocks or use a verifiable completeness mechanism before finalizing the eligible set. Nodes exchange records, not database files.
+
+```text
+data/
+  genesis.dat       canonical protocol reference
+  peers.dat         discovered peers
+  headers.dat       BSV headers
+  events.dat        event records
+  utxo.dat          unclaimed validation opportunities
+  validation.dat    consumed opportunities and claim receipts
+  participation.dat eligible unique public keys
+  fees.dat          collected fee outputs
+  rounds.dat        block-based rounds
+  winners.dat       deterministic winners
+  rewards.dat       verified payouts
+```
+
+These are logical indexes; existing SQL storage may implement them.
+
+### Block-based lottery
+
+Close one collection round per BSV block (approximately ten minutes on average). For round N, freeze confirmed valid claims and collected fees at block N+1; use block N+2 as the seed. Entries are committed before the seed is known. Use the canonical SHA256 scoring, encoding and tie-breaking rules described in the reward protocol above. Pay the entire distributable pool to the single winning public key after the configured confirmation depth. Pipeline rounds so one draw can occur per block after initialization. Carry forward funds when there are no eligible entries or the payout is uneconomical.
+
+If node A claims 500 distinct events, B claims 300 and C claims 200, the 1,000 eligible keys give approximately 50%, 30% and 20% win probabilities respectively, assuming approximately unbiased randomness. For a node with m successful claims among T total claims, its probability is approximately m/T. Generating keys alone creates no additional entries.
+
+### Security boundaries and implementation
+
+UTXO uniqueness limits reward entries per event, not per operator. It does not prove that validation was performed, prevent fabricated funded events, prevent claim front-running or latency advantages, guarantee unbiased block hashes, or enforce payout custody. Design claim scripts/proofs, economic abuse controls, complete record discovery, reorganization handling and enforceable reward settlement before production. Miner ordering and withholding remain risks. No system is unhackable.
+
+Test on BSV testnet with synthetic events: two independent nodes race to claim one output; only one valid canonical claim earns an entry. Test invalid claims, copied keys, duplicate entries, multiple outputs, late submissions, missing records, reorgs, deterministic selection and payout verification. Keep private keys and real patient data out of public records. No implementation or formal security audit is claimed here.
 
 ## Node quick start
 
