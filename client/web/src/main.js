@@ -17,7 +17,7 @@ function showEvents() {
     }
     list.append(item);
   }
-  document.getElementById('back-home').addEventListener('click', () => { record('navigation.home'); showHome(); });
+  document.getElementById('back-home').addEventListener('click', () => { record('navigation.home'); location.hash = ''; showHome(); });
 }
 function record(type) {
   const key = PrivateKey.fromRandom();
@@ -39,7 +39,7 @@ app.innerHTML = `
       <h2>How can I help you today?</h2>
       <form id="help-form">
         <label class="sr-only" for="request">How can I help you today?</label>
-        <textarea id="request" placeholder="Tell me how I can help…" rows="3" maxlength="2000" required></textarea>
+        <textarea id="request" placeholder="Tell me how I can help…" rows="3" maxlength="2000"></textarea>
         <button type="submit">Get Help <span aria-hidden="true">→</span></button>
       </form>
       <p class="notice">Prototype · Please use synthetic information only.</p>
@@ -51,10 +51,10 @@ const request = document.getElementById('request');
 const status = document.getElementById('status');
 form.addEventListener('submit', (e) => {
   e.preventDefault();
-  if (!request.value.trim()) { request.focus(); return; }
   try {
     record('help.request');
     request.value = '';
+    location.hash = 'events';
     showEvents();
   } catch {
     status.textContent = 'Unable to create the event. Please try again.';
@@ -63,4 +63,5 @@ form.addEventListener('submit', (e) => {
 
 }
 record('session.start');
-showHome();
+window.addEventListener('hashchange', () => { if (location.hash === '#events') showEvents(); else showHome(); });
+if (location.hash === '#events') showEvents(); else showHome();
