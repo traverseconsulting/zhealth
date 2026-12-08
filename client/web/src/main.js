@@ -69,10 +69,10 @@ app.innerHTML = `
   <header style="position:absolute;top:24px;left:24px;text-align:left"><div style="font-size:25px;font-weight:600;color:#155e56;letter-spacing:-.04em">zHealth</div><div style="font-size:13px;color:#667775">p2p healthcare app</div></header>
   <main class="home" style="padding-top:110px">
     <section class="welcome" aria-labelledby="welcome-title">
-      <h2 id="welcome-title">How can I help you today?</h2>
+      <h2 id="welcome-title">Describe your healthcare needs.</h2>
       <form id="help-form">
-        <label class="sr-only" for="request">How can I help you today?</label>
-        <textarea id="request" placeholder="Tell me how I can help…" rows="3" maxlength="2000"></textarea>
+        <label class="sr-only" for="request">Describe your healthcare needs.</label>
+        <textarea id="request" placeholder="Enter your healthcare request…" rows="3" maxlength="2000"></textarea>
         <button type="submit">Get Help <span aria-hidden="true">→</span></button>
       </form>
       <p id="status" role="status" aria-live="polite"></p>
