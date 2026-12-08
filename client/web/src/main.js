@@ -53,6 +53,7 @@ function complaintLabel(input) {
   return input;
 }
 function showEvents() {
+  const provider = location.hash === '#provider';
   app.innerHTML = `<main class="home"><section class="welcome" style="text-align:left"><h1 style="margin-bottom:24px">Chief Complaints</h1><div id="event-list"></div><button id="back-home" type="button">Back to home</button></section></main>`;
   const list = document.getElementById('event-list');
   for (const event of [...events].reverse().filter(e => e.type === 'help.request' && e.tx)) {
@@ -66,7 +67,32 @@ function showEvents() {
     text.title = event.tx.text;
     row.append(text);
     const panel = document.createElement('div');
-    if (!event.broadcastId) {
+    if (provider) {
+      const button = document.createElement('button');
+      button.textContent = 'Review complaint';
+      button.onclick = () => {
+        panel.replaceChildren();
+        const original = document.createElement('p');
+        original.textContent = event.tx.text;
+        const label = document.createElement('label');
+        label.textContent = 'Proposed next step (synthetic test only)';
+        const input = document.createElement('textarea');
+        input.rows = 3; input.maxLength = 2000;
+        input.value = event.providerNote || '';
+        label.append(input);
+        const save = document.createElement('button');
+        save.textContent = 'Save care plan';
+        const status = document.createElement('p');
+        save.onclick = () => {
+          if (!input.value.trim()) { input.focus(); return; }
+          event.providerNote = input.value.trim();
+          record('provider.review');
+          status.textContent = 'Care plan saved locally.';
+        };
+        panel.append(original,label,save,status);
+      };
+      row.append(button);
+    } else if (!event.broadcastId) {
       const button = document.createElement('button');
       button.textContent = 'Fund & Broadcast';
       button.onclick = () => fund(event,panel);
@@ -103,7 +129,7 @@ app.innerHTML = `
       <p id="status" role="status" aria-live="polite"></p>
     </section>
   </main>`;
-document.getElementById('provider-entry').onclick = () => { record('provider.entry'); location.hash = 'events'; showEvents(); };
+document.getElementById('provider-entry').onclick = () => { record('provider.entry'); location.hash = 'provider'; showEvents(); };
 const form = document.getElementById('help-form');
 const request = document.getElementById('request');
 const status = document.getElementById('status');
@@ -130,5 +156,5 @@ form.addEventListener('submit', async (e) => {
 
 }
 record('session.start');
-window.addEventListener('hashchange', () => { if (location.hash === '#events') showEvents(); else showHome(); });
-if (location.hash === '#events') showEvents(); else showHome();
+window.addEventListener('hashchange', () => { if ((location.hash === '#events' || location.hash === '#provider')) showEvents(); else showHome(); });
+if ((location.hash === '#events' || location.hash === '#provider')) showEvents(); else showHome();
