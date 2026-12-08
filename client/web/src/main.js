@@ -67,6 +67,7 @@ function record(type, key = PrivateKey.fromRandom(), tx = null) {
 function showHome() {
 app.innerHTML = `
   <header style="position:absolute;top:24px;left:24px;text-align:left"><div style="font-size:25px;font-weight:600;color:#155e56;letter-spacing:-.04em">zHealth</div><div style="font-size:13px;color:#667775">p2p healthcare app</div></header>
+  <button id="provider-entry" type="button" style="position:absolute;top:24px;right:24px;width:auto;background:transparent;color:#155e56;border:1px solid #155e56;padding:10px 16px;border-radius:10px">I am a provider</button>
   <main class="home" style="padding-top:110px">
     <section class="welcome" aria-labelledby="welcome-title">
       <h2 id="welcome-title">Describe your healthcare needs.</h2>
@@ -78,6 +79,7 @@ app.innerHTML = `
       <p id="status" role="status" aria-live="polite"></p>
     </section>
   </main>`;
+document.getElementById('provider-entry').onclick = () => { record('provider.entry'); location.hash = 'events'; showEvents(); };
 const form = document.getElementById('help-form');
 const request = document.getElementById('request');
 const status = document.getElementById('status');
