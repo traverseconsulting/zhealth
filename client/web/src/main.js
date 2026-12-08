@@ -29,21 +29,25 @@ async function fund(event, panel) {
  } catch(e) {panel.textContent=e.message;}
 }
 function showEvents() {
-  app.innerHTML = `<main class="home"><section class="welcome" style="text-align:left"><h1>Registered events</h1><p class="subtitle">${events.length} session events · Testnet</p><div id="event-list"></div><button id="back-home" type="button">Back to home</button></section></main>`;
+  app.innerHTML = `<main class="home"><section class="welcome" style="text-align:left"><h1 style="margin-bottom:24px">Registered events</h1><div id="event-list"></div><button id="back-home" type="button">Back to home</button></section></main>`;
   const list = document.getElementById('event-list');
-  for (const event of [...events].reverse()) {
+  for (const event of [...events].reverse().filter(e => e.type === 'help.request' && e.tx)) {
     const item = document.createElement('article');
     item.style.cssText = 'background:white;border:1px solid #d6e1de;border-radius:14px;padding:16px;margin-bottom:12px;overflow-wrap:anywhere';
-    const title = document.createElement('h3');
-    title.textContent = event.type === 'session.start' ? 'Welcome to zHealth' : event.type === 'help.request' ? 'Get Help' : 'Back to home';
-    item.append(title);
-    for (const [label,value] of [['Event ID',event.id],['Public key',event.publicKey],['Created',event.createdAt],['Status',event.status], ...(event.tx ? [['OP_RETURN',event.tx.text],['Template transaction ID',event.tx.txid],['Raw transaction',event.tx.rawHex]] : [])]) {
-      const p = document.createElement('p'); p.style.fontSize = '13px'; p.textContent = label + ': ' + value; item.append(p);
+    const row = document.createElement('div');
+    row.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap';
+    const text = document.createElement('div');
+    text.style.cssText = 'white-space:pre-wrap;flex:1;min-width:0';
+    text.textContent = event.tx.text;
+    row.append(text);
+    const panel = document.createElement('div');
+    if (!event.broadcastId) {
+      const button = document.createElement('button');
+      button.textContent = 'Fund & Broadcast';
+      button.onclick = () => fund(event,panel);
+      row.append(button);
     }
-    if (event.tx) {
-      if(event.broadcastId){const p=document.createElement('p');p.textContent='Broadcast TXID: '+event.broadcastId;item.append(p);}
-      else {const button=document.createElement('button');button.textContent='Fund & Broadcast';const panel=document.createElement('div');button.onclick=()=>fund(event,panel);item.append(button,panel);}
-    }
+    item.append(row,panel);
     list.append(item);
   }
   document.getElementById('back-home').addEventListener('click', () => { record('navigation.home'); location.hash = ''; showHome(); });
