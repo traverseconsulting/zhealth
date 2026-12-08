@@ -12,6 +12,7 @@ async function fund(event, panel) {
  if (!key) { panel.textContent = 'Event key unavailable.'; return; }
  panel.replaceChildren();
  try {
+ if (!window.confirm('Testnet only: this text will be public and permanent. Confirm it contains only synthetic test data and no personal or medical information.')) return;
  const address = fundingAddress(key);
  const uri = 'bitcoin:' + address + '?amount=0.00001000';
  const note = document.createElement('p'); note.textContent = 'TESTNET ONLY · 1000 sats, all used as miner fee. Keep this tab open and save the recovery key before paying.'; panel.append(note);
@@ -65,18 +66,15 @@ function record(type, key = PrivateKey.fromRandom(), tx = null) {
 
 function showHome() {
 app.innerHTML = `
-  <main class="home">
+  <header style="position:absolute;top:24px;left:24px;text-align:left"><div style="font-size:25px;font-weight:600;color:#155e56;letter-spacing:-.04em">zHealth</div><div style="font-size:13px;color:#667775">p2p healthcare app</div></header>
+  <main class="home" style="padding-top:110px">
     <section class="welcome" aria-labelledby="welcome-title">
-      <h1 id="welcome-title">Welcome to zHealth</h1>
-      <p class="subtitle">Peer-to-peer healthcare app</p>
-      <h2>How can I help you today?</h2>
+      <h2 id="welcome-title">How can I help you today?</h2>
       <form id="help-form">
         <label class="sr-only" for="request">How can I help you today?</label>
         <textarea id="request" placeholder="Tell me how I can help…" rows="3" maxlength="2000"></textarea>
-        <label class="notice"><input id="synthetic" type="checkbox" required> I confirm this is synthetic test text, not personal or medical information.</label>
         <button type="submit">Get Help <span aria-hidden="true">→</span></button>
       </form>
-      <p class="notice">Prototype · Please use synthetic information only.</p>
       <p id="status" role="status" aria-live="polite"></p>
     </section>
   </main>`;
