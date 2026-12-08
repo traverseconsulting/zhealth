@@ -54,7 +54,7 @@ function complaintLabel(input) {
 }
 function showEvents() {
   const provider = location.hash === '#provider';
-  app.innerHTML = `<main class="home"><section class="welcome" style="text-align:left"><h1 style="margin-bottom:24px">Chief Complaints</h1><div id="event-list"></div><button id="back-home" type="button">Back to home</button></section></main>`;
+  app.innerHTML = `<main class="home"><section class="welcome" style="text-align:left"><h1 style="margin-bottom:24px">Patient Complaints</h1><div id="event-list"></div><button id="back-home" type="button">Back to home</button></section></main>`;
   const list = document.getElementById('event-list');
   for (const event of [...events].reverse().filter(e => e.type === 'help.request' && e.tx)) {
     const item = document.createElement('article');
