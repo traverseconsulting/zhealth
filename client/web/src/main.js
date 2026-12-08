@@ -29,8 +29,31 @@ async function fund(event, panel) {
  };
  } catch(e) {panel.textContent=e.message;}
 }
+function complaintLabel(input) {
+  const rules = [
+    [/\b(headache|head hurts|head pain)\b/i,'Headache (Cephalalgia)'],
+    [/\b(shortness of breath|trouble breathing|difficulty breathing|dyspnea)\b/i,'Dyspnea'],
+    [/\b(stomach hurts|stomach pain|abdominal pain|belly pain)\b/i,'Abdominal pain'],
+    [/\b(dizzy|dizziness|lightheaded)\b/i,'Dizziness'],
+    [/\b(joints hurt|joint pain|arthralgia)\b/i,'Arthralgia'],
+    [/\b(hurts when i swallow|painful swallowing|odynophagia)\b/i,'Odynophagia'],
+    [/\b(heart is racing|heart racing|palpitations)\b/i,'Palpitations'],
+    [/\b(chest pain|chest hurts)\b/i,'Chest pain'],
+    [/\b(fever|high temperature)\b/i,'Reported fever'],
+    [/\b(cough|coughing)\b/i,'Cough'],
+    [/\b(nausea|nauseous)\b/i,'Nausea'],
+    [/\b(vomiting|throwing up)\b/i,'Vomiting']
+  ];
+  // Conservative exact-phrase normalization only; preserve qualifiers and negations.
+  const normalized = input.trim().replace(/^i (?:have|feel) /i,'').replace(/^my /i,'').replace(/[.!?]$/,'');
+  for (const [pattern,label] of rules) {
+    const match = normalized.match(pattern);
+    if (match && match[0].toLowerCase() === normalized.toLowerCase()) return label;
+  }
+  return input;
+}
 function showEvents() {
-  app.innerHTML = `<main class="home"><section class="welcome" style="text-align:left"><h1 style="margin-bottom:24px">Registered events</h1><div id="event-list"></div><button id="back-home" type="button">Back to home</button></section></main>`;
+  app.innerHTML = `<main class="home"><section class="welcome" style="text-align:left"><h1 style="margin-bottom:24px">Chief Complaints</h1><div id="event-list"></div><button id="back-home" type="button">Back to home</button></section></main>`;
   const list = document.getElementById('event-list');
   for (const event of [...events].reverse().filter(e => e.type === 'help.request' && e.tx)) {
     const item = document.createElement('article');
@@ -39,7 +62,8 @@ function showEvents() {
     row.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap';
     const text = document.createElement('div');
     text.style.cssText = 'white-space:pre-wrap;flex:1;min-width:0';
-    text.textContent = event.tx.text;
+    text.textContent = complaintLabel(event.tx.text);
+    text.title = event.tx.text;
     row.append(text);
     const panel = document.createElement('div');
     if (!event.broadcastId) {
