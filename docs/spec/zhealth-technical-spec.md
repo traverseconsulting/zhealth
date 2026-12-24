@@ -38,6 +38,14 @@ The reference ledger is Bitcoin SV (BSV), matching the existing prototype. The w
 
 ---
 
+### 1.3 Public script-hash healthcare task contracts [OPEN]
+
+See the proposed [public script-hash healthcare contracts architecture](../../README.md#public-script-hash-healthcare-contracts-proposed). This extension separates public discovery of task funding from authority to spend it. The registry indexes exact locking-script hashes and distinct funding outpoints (`network:TXID:VOUT`), together with task commitments, claim rules and verified settlement. Any conforming healthcare node may discover and attempt an eligible task; a claim must satisfy actual locking conditions, completion evidence and recipient-binding rules. Private keys remain local; public keys and permitted proofs are discoverable. Public discovery does not authorize access to clinical data or Trust reserve UTXOs.
+
+This is a research proposal, not an implemented or normative contract template. Before activation, specify and test registry admission and synchronization, the script-hash encoding, secure locking and unlocking templates, task proof or attestation, payout binding, duplicate and conflicting claims, refund/change conditions and reorganization handling. Begin with synthetic testnet tasks. No real patient data or private keys belong in public records. Existing fee, consent, device authorization and whitepaper traceability rules remain unchanged pending formal versioning.
+
+---
+
 ## 2. System architecture
 
 ```
