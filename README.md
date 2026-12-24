@@ -396,6 +396,102 @@ UTXO uniqueness limits reward entries per event, not per operator. It does not p
 
 Test on BSV testnet with synthetic events: two independent nodes race to claim one output; only one valid canonical claim earns an entry. Test invalid claims, copied keys, duplicate entries, multiple outputs, late submissions, missing records, reorgs, deterministic selection and payout verification. Keep private keys and real patient data out of public records. No implementation or formal security audit is claimed here.
 
+## Public script-hash healthcare contracts (proposed)
+
+zHealth introduces a public registry of funded healthcare tasks. A healthcare sponsor, patient-authorized service, institution, device or authorized Trust treasury may publish a Bitcoin transaction output containing satoshis and a locking script for a defined task. Any conforming healthcare node can discover the contract, evaluate its criteria, perform the authorized work and compete to claim the associated funds. Discovery is public; spending is conditional. No mandatory node account or pre-registration is required merely to discover contracts.
+
+### Script hash and contract identity
+
+A script hash is a public fingerprint of a locking script, not a transaction, a public-key hash, an address, or proof of spend authority. In this proposed registry, use the SHA-256 digest of the exact serialized locking-script bytes (not the text of their hexadecimal representation), encoded in lowercase hexadecimal in digest byte order. External indexes may use different conventions; adapters must explicitly normalize them. Retrieve the actual output and recompute the hash before trusting a registry entry.
+
+```text
+script_hash = hex(SHA256(locking_script_bytes))
+contract_id = network + ":" + funding_txid + ":" + vout
+```
+
+A single script hash can match multiple outputs and transactions. Each distinct contract funding output is identified by its TXID and VOUT; its amount is the satoshi value of that output. An origin VOUT group from The Zyamir Trust is a node-type allocation reference, not a unique outpoint or an individual node. Actual spendable funds must be verified per outpoint.
+
+### Public contract record
+
+| Field | Meaning |
+|---|---|
+| protocol_version / network | Version and BSV network (testnet initially) |
+| contract_id | Network and funding TXID:VOUT |
+| script_hash / locking_script_hex | Public fingerprint and exact funding output script |
+| funded_satoshis | Value of the referenced output, verified against the transaction |
+| task_type / criteria_version | Non-sensitive task category and versioned completion criteria |
+| task_commitment | Randomized commitment to authorized task details and acceptance criteria |
+| authorization_public_keys | Public keys of any required sponsor, device or attester; not their private keys |
+| claim_rules | Required proof, signature or authorization; recipient binding, deadlines and refund terms |
+| fee_policy | Reward, miner-fee responsibility and permitted change policy |
+| status / claim_txid | Derived state and verified spend reference, when available |
+
+The registry is an index of public transaction outputs and non-sensitive protocol metadata, not a bank or an authority that grants spending rights. A sponsor announces a funded contract through a versioned zHealth overlay record; peers fetch its transaction and proof, validate its registration and reconstruct the registry from canonical records. Extend the existing `tm_zhealth` topic and `ls_zhealth` lookup with explicit admission rules and queries by script hash, outpoint, task type and status. Proposed local indexes may be backed by SQL:
+
+```text
+data/
+  scripthashes.dat  script hash → known funding outpoints
+  contracts.dat    task, criteria, funding and claim policy
+  utxo.dat         available contract outputs
+  claims.dat       verified completion and spend references
+```
+
+### Locking, task execution and unlocking
+
+```mermaid
+flowchart TD
+  A[Sponsor locks satoshis in a BSV output] --> B[Publish script hash and task metadata]
+  B --> C[Healthcare nodes discover and verify the outpoint]
+  C --> D[Eligible node performs authorized task]
+  D --> E[Create completion evidence and fresh reward public key]
+  E --> F[Construct and validate unlocking transaction]
+  F --> G[Broadcast to BSV]
+  G --> H[Canonical confirmed spend and settlement]
+```
+
+1. **Fund:** The sponsor creates a spendable output whose locking conditions implement the agreed task-claim policy. Publish the script hash, outpoint, value, criteria and public verification material.
+2. **Discover:** Any node queries the registry, retrieves the actual transaction/script, checks the network, output amount, hash, confirmed inclusion and current unspent status, and verifies sponsor authorization and contract terms. A hash or inclusion proof alone does not establish that an output remains unspent.
+3. **Perform:** The node obtains authorized access to the task and performs it, for example validating a synthetic FHIR event against its schema, checking signed device evidence, verifying a transaction or Merkle proof, or anchoring a batch of authorized commitments.
+4. **Prove:** The node generates a fresh claim/reward key pair and a completion receipt bound to the network, contract outpoint, task commitment, result commitment and recipient public key. A task-specific proof or authorized attestation must establish the required conditions. A node signature alone proves control of its key, not that it performed valid work.
+5. **Unlock:** The spending transaction references the funding TXID:VOUT and supplies the unlocking solution prescribed by the locking script (such as signatures or verifiable proof data). The node signs locally where required. Check the actual script and transaction, including payout destinations and fees, before broadcast.
+6. **Settle:** After the configured confirmation depth, the canonical valid spend consumes that specific UTXO; other nodes can independently verify it and update their indexes. Conflicting claims are not multiple rewards. Any remaining authorized funds become a new output with its own outpoint and approved locking script. Reorganizations may reopen or change provisional contract state.
+
+A public locking script can specify a signature requirement, a task-bound proof, or a combination of conditions. The exact secure script and proof mechanism remain research and testnet implementation work. Public discovery does not make an ordinary P2PKH output a permissionless task contract; such an output requires a signature for its matching key. An overlay rule by itself cannot prevent a consensus-valid but unauthorized spend.
+
+### Key ownership and public access
+
+Publish the locking script, script hash, public keys, task criteria and non-sensitive verification proofs. Private keys, WIFs and wallet seeds stay with their authorized owners and are used **locally to sign**; they are never published in GitHub, the registry or on-chain. A private key intentionally shared with the public gives everyone who possesses it the same signing ability. If it alone authorizes a spend, anybody can take the funds without completing the task. Public-key-based contracts should instead allow any qualifying node to use its own fresh key, with independent evidence or authorization and spending conditions binding the reward destination to the validated claim. Public demonstration keys may be used only in isolated, explicitly disposable testnet examples, never for Trust reserves or real service funds.
+
+A public hash or raw healthcare record is not a substitute for consent or access control. Keep identifiable health data, credentials and clinical results off-chain in authorized exchange; use randomized commitments and non-sensitive task labels in the registry. Cryptographic proof of a transaction or commitment does not establish clinical truth.
+
+### Illustrative funding and settlement (testnet design)
+
+| Accounting item | Satoshis |
+|---|---:|
+| Public contract funding output | 10,000 |
+| Task completion reward | 8,000 |
+| Illustrative miner fee | 200 |
+| Approved successor reserve output | 1,800 |
+| Total accounted | 10,000 |
+
+These are example amounts, not a live UTXO, fee quote or implemented transaction. The actual miner fee is determined from the signed transaction and applicable network policy. The sponsor-approved contract must enforce its payout/change requirements or use an explicitly trusted authorization mechanism. Nodes must not assume permission to spend every output matching a hash.
+
+### Relationship to The Zyamir Trust and UPoV
+
+The Stage II zHealth node-type reserve may, after trustee approval and verification of actual UTXOs, fund public healthcare task contracts and authorized data-anchoring budgets. Independent sponsors may also fund new contracts; validated service fees may replenish the operational reserve. Contract funds, node rewards, miner fees and reserve change are accounted for separately. The Trust's origin allocations and halving-inspired budget rules do not confer authority to spend ordinary historical outputs. Every funded task requires explicit authorization, and finite reserves cannot be guaranteed never to run out.
+
+A funded task contract may be associated with an existing UPoV event/validation opportunity, but its service payment and any block-round infrastructure reward are distinct. Link the contract outpoint and claim receipt to the corresponding event; award at most one eligible validation entry per canonical event opportunity, and do not count the same funding output twice.
+
+### Implementation and security milestones
+
+- Specify versioned registration, lookup and claim schemas; pin the script-hash convention and test vectors.
+- Define task-specific, objectively checkable completion rules or explicit authorized attestations; third-party attestation is a trust dependency.
+- Design and audit the locking/unlocking scripts, claim-recipient binding, anti-front-running controls, expiry/refund and successor-output conditions. An open bounty must not be an unconditionally spendable output.
+- Test two independent nodes discovering the same testnet contract, one successful canonical claim, wrong proof, copied claim, incorrect payout, spent output, duplicate registrations, fee mismatch and reorganization recovery.
+- Keep the feature proposed until secure script enforcement, privacy review, authorization and end-to-end testnet settlement are demonstrated.
+
+Technical background: [BSV transaction inputs and outputs](https://docs.bsvblockchain.org/guides/sdks/concepts/how_tx), [BSV Script](https://docs.bsvblockchain.org/important-concepts/details/script), and [script templates](https://docs.bsvblockchain.org/guides/sdks/concepts/templates).
+
 ## Node quick start
 
 Requires Go 1.23+.
