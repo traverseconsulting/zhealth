@@ -11,6 +11,7 @@ zHealth runs on **[BSV Teranode](https://bsv-blockchain.github.io/teranode/topic
 | [Whitepaper](docs/whitepaper/Whitepaper-ZHEALTH.pdf) | **Normative source.** Defines how zHealth works. |
 | [Technical spec](docs/spec/zhealth-technical-spec.md) | Event schemas, settlement flow, node validation rules, Teranode integration. |
 | [ADR 0001: Build on Teranode](docs/adr/0001-build-on-teranode.md) | Platform decision. |
+| [Zyamir® README](docs/zyamir/README.md) | Proposed single-transaction BSV receipts, wallet funding, OP_RETURN verification and privacy limits. |
 | [JSON schemas](schemas/) | Machine-readable event, consent, quote, and receipt formats. |
 
 If the spec and the whitepaper disagree, the whitepaper wins.
